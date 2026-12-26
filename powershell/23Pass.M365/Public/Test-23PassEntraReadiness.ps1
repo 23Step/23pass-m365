@@ -122,7 +122,7 @@ function Test-23PassEntraReadiness {
     if ($OutputFormat -eq 'Markdown') {
         $statusBadge = if ($ready) { 'READY' } else { 'ACTION REQUIRED' }
         $lines = @(
-            "# 23Pass Microsoft Entra ID Readiness Audit — $tenantName",
+            "# 23Pass Microsoft Entra ID Readiness Audit - $tenantName",
             '',
             "- **Tenant ID:** ``$tenantId``",
             "- **Status:** **$statusBadge**",

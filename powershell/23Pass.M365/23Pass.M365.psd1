@@ -5,7 +5,7 @@
     Author            = '23Step Pty Ltd'
     CompanyName       = '23Step Pty Ltd'
     Copyright         = '(c) 2026 23Step Pty Ltd. All rights reserved.'
-    Description       = 'Microsoft Entra ID and Microsoft 365 deployment toolkit for 23Pass, 23Verify, and 23Vault — supports Entra External Authentication Methods (EAM) 3FA/4FA, secretless Enterprise SSO (OIDC WIF / SAML), break-glass-safe Conditional Access, Entra My Apps tiles, GDAP multi-tenant MSP fleet rollouts, and QBR readiness audits.'
+    Description       = 'Microsoft Entra ID and Microsoft 365 deployment toolkit for 23Pass, 23Verify, and 23Vault - supports Entra External Authentication Methods (EAM) 3FA/4FA, secretless Enterprise SSO (OIDC WIF / SAML), break-glass-safe Conditional Access, Entra My Apps tiles, GDAP multi-tenant MSP fleet rollouts, and QBR readiness audits.'
     PowerShellVersion = '5.1'
     CompatiblePSEditions = @('Desktop', 'Core')
 
