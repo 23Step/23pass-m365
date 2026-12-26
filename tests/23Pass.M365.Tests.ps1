@@ -9,7 +9,7 @@ Describe '23Pass.M365 Module Manifest & Exports' {
     It 'passes Test-ModuleManifest cleanly' {
         $manifestPath = Join-Path -Path $PSScriptRoot -ChildPath '../powershell/23Pass.M365/23Pass.M365.psd1'
         $manifest = Test-ModuleManifest -Path $manifestPath -ErrorAction Stop
-        $manifest.Version.ToString() | Should -Be '1.0.0'
+        $manifest.Version.ToString() | Should -Be '1.0.1'
     }
 
     It 'exports all 7 expected public cmdlets' {
