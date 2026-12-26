@@ -1,0 +1,41 @@
+{
+  "displayName": "23Pass - Require Verified MFA for Office 365 (Entra EAM)",
+  "state": "enabledForReportingButNotEnforced",
+  "conditions": {
+    "clientAppTypes": [
+      "browser",
+      "mobileAppsAndDesktopClients"
+    ],
+    "applications": {
+      "includeApplications": [
+        "Office365"
+      ],
+      "excludeApplications": []
+    },
+    "users": {
+      "includeUsers": [],
+      "includeGroups": [
+        "<REPLACE_WITH_PILOT_OR_ALL_STAFF_GROUP_OBJECT_ID>"
+      ],
+      "includeRoles": [],
+      "excludeUsers": [],
+      "excludeGroups": [
+        "<REPLACE_WITH_BREAK_GLASS_GROUP_OBJECT_ID>"
+      ],
+      "excludeRoles": []
+    }
+  },
+  "grantControls": {
+    "operator": "OR",
+    "builtInControls": [
+      "mfa"
+    ]
+  },
+  "sessionControls": {
+    "signInFrequency": {
+      "value": 12,
+      "type": "hours",
+      "isEnabled": true
+    }
+  }
+}

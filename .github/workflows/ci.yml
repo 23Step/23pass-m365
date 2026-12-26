@@ -1,0 +1,61 @@
+name: PowerShell & Templates CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  powershell:
+    name: PSScriptAnalyzer & Pester 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer and Pester 5
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name PSScriptAnalyzer -MinimumVersion 1.22.0 -Force -Scope CurrentUser
+          Install-Module -Name Pester -MinimumVersion 5.5.0 -Force -Scope CurrentUser
+
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path ./powershell/23Pass.M365 -Recurse -Severity @('Error', 'Warning')
+          if ($results) {
+            $results | Format-Table -AutoSize
+            throw "PSScriptAnalyzer found $($results.Count) issue(s)."
+          }
+          Write-Output 'PSScriptAnalyzer passed with 0 errors and 0 warnings.'
+
+      - name: Run Pester 5 unit tests
+        shell: pwsh
+        run: |
+          $config = New-PesterConfiguration
+          $config.Run.Path = './tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
+
+  templates:
+    name: Validate JSON & CSV templates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate JSON templates
+        run: |
+          set -euo pipefail
+          for f in templates/conditional-access/*.json templates/cipp/*.json; do
+            echo "Validating ${f}"
+            jq -e '.displayName and .state and (.grantControls.builtInControls | index("mfa"))' "${f}" > /dev/null
+          done
+          echo "All JSON templates valid."

@@ -1,0 +1,5 @@
+rollout-report*.json
+clients*.csv
+!templates/cipp/gdap-tenants.sample.csv
+*.log
+.DS_Store
