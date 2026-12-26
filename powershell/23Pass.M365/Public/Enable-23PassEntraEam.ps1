@@ -141,7 +141,7 @@ function Enable-23PassEntraEam {
         }
 
         if (-not [string]::IsNullOrWhiteSpace($graphSpId)) {
-            $existingGrants = Invoke-23PassGraphRequest -Method 'GET' -Uri "oauth2PermissionGrants?`$filter=clientId eq '$spObjectId' and resourceId eq '$graphSpId'"
+            $existingGrants = Invoke-23PassGraphRequest -Method 'GET' -Uri "oauth2PermissionGrants?`$filter=clientId eq '$spObjectId' and resourceId eq '$graphSpId'" -MaxRetries 5 -RetryDelaySeconds 2
             if ($null -ne $existingGrants -and $null -ne $existingGrants.value -and $existingGrants.value.Count -gt 0) {
                 $consentGranted = $true
             } elseif ($PSCmdlet.ShouldProcess("Tenant-wide admin consent (openid, profile) for '$EntraAppDisplayName'", 'Grant')) {
@@ -185,7 +185,7 @@ function Enable-23PassEntraEam {
     )
 
     # Check if EAM configuration already exists
-    $allAuthMethods = Get-23PassAuthMethodConfigurations
+    $allAuthMethods = Get-23PassAuthMethodConfiguration
     $existingEam = $allAuthMethods | Where-Object {
         $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration' -and (
             $_.displayName -eq $DisplayName -or

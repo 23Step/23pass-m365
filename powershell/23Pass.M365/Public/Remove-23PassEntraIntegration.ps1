@@ -36,7 +36,7 @@ function Remove-23PassEntraIntegration {
 
     # 1. Remove External Authentication Method configuration
     if (-not [string]::IsNullOrWhiteSpace($EamDisplayName)) {
-        $allAuthMethods = Get-23PassAuthMethodConfigurations
+        $allAuthMethods = Get-23PassAuthMethodConfiguration
         $matchingEams = @(
             $allAuthMethods | Where-Object {
                 $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration' -and $_.displayName -eq $EamDisplayName
@@ -44,8 +44,12 @@ function Remove-23PassEntraIntegration {
         )
         foreach ($eam in $matchingEams) {
             if ($PSCmdlet.ShouldProcess("Entra EAM Policy '$($eam.displayName)' ($($eam.id))", 'Remove')) {
-                $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/$($eam.id)"
-                $removed += [pscustomobject]@{ ResourceType = 'ExternalAuthenticationMethod'; DisplayName = $eam.displayName; Id = $eam.id }
+                try {
+                    $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/$($eam.id)"
+                    $removed += [pscustomobject]@{ ResourceType = 'ExternalAuthenticationMethod'; DisplayName = $eam.displayName; Id = $eam.id }
+                } catch {
+                    if ($_.Exception.Message -notmatch 'NotFound|Request_ResourceNotFound|404') { throw }
+                }
             }
         }
     }
@@ -57,8 +61,12 @@ function Remove-23PassEntraIntegration {
         if ($null -ne $caResp -and $null -ne $caResp.value) {
             foreach ($pol in $caResp.value) {
                 if ($PSCmdlet.ShouldProcess("Conditional Access Policy '$($pol.displayName)' ($($pol.id))", 'Remove')) {
-                    $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "identity/conditionalAccess/policies/$($pol.id)"
-                    $removed += [pscustomobject]@{ ResourceType = 'ConditionalAccessPolicy'; DisplayName = $pol.displayName; Id = $pol.id }
+                    try {
+                        $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "identity/conditionalAccess/policies/$($pol.id)"
+                        $removed += [pscustomobject]@{ ResourceType = 'ConditionalAccessPolicy'; DisplayName = $pol.displayName; Id = $pol.id }
+                    } catch {
+                        if ($_.Exception.Message -notmatch 'NotFound|Request_ResourceNotFound|404') { throw }
+                    }
                 }
             }
         }
@@ -84,8 +92,12 @@ function Remove-23PassEntraIntegration {
         if ($null -ne $appsResp -and $null -ne $appsResp.value) {
             foreach ($app in $appsResp.value) {
                 if ($PSCmdlet.ShouldProcess("Entra App Registration '$($app.displayName)' ($($app.appId))", 'Remove')) {
-                    $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "applications/$($app.id)"
-                    $removed += [pscustomobject]@{ ResourceType = 'Application'; DisplayName = $app.displayName; Id = $app.id }
+                    try {
+                        $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "applications/$($app.id)"
+                        $removed += [pscustomobject]@{ ResourceType = 'Application'; DisplayName = $app.displayName; Id = $app.id }
+                    } catch {
+                        if ($_.Exception.Message -notmatch 'NotFound|Request_ResourceNotFound|404') { throw }
+                    }
                 }
             }
         }

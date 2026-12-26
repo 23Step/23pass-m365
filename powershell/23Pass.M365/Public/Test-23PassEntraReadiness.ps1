@@ -55,7 +55,7 @@ function Test-23PassEntraReadiness {
     $securityDefaultsEnabled = ($null -ne $secDefaultsResp -and [bool]$secDefaultsResp.isEnabled)
 
     # Check existing External Authentication Methods
-    $allAuthMethods = Get-23PassAuthMethodConfigurations
+    $allAuthMethods = Get-23PassAuthMethodConfiguration
     $eamConfigs = @(
         $allAuthMethods | Where-Object {
             $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration'

@@ -85,7 +85,7 @@ function Invoke-23PassGraphRequest {
     }
 }
 
-function Get-23PassAuthMethodConfigurations {
+function Get-23PassAuthMethodConfiguration {
     <#
     .SYNOPSIS
         Retrieves all authenticationMethodConfigurations from Microsoft Graph v1.0 /policies/authenticationMethodsPolicy.
