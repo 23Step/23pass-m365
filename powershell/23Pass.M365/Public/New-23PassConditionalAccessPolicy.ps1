@@ -77,7 +77,7 @@ function New-23PassConditionalAccessPolicy {
                 excludeApplications = @($ExcludeApplication)
             }
             users          = @{
-                includeUsers  = if ($IncludeAllUsers) { @('All') } else { @() }
+                includeUsers  = @(if ($IncludeAllUsers) { 'All' })
                 includeGroups = @($IncludeGroupId)
                 includeRoles  = @($IncludeRoleId)
                 excludeUsers  = @($ExcludeUserId)

@@ -73,7 +73,7 @@ function Test-23PassEntraReadiness {
 
     # Check Conditional Access policies & break-glass exclusions
     $caResp = Invoke-23PassGraphRequest -Method 'GET' -Uri 'identity/conditionalAccess/policies?$select=id,displayName,state,conditions'
-    $caPolicies = if ($null -ne $caResp -and $null -ne $caResp.value) { @($caResp.value) } else { @() }
+    $caPolicies = @(if ($null -ne $caResp -and $null -ne $caResp.value) { $caResp.value })
     $enabledCaWithoutExclusions = @(
         $caPolicies | Where-Object {
             $_.state -eq 'enabled' -and

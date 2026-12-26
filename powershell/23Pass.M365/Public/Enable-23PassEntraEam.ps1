@@ -157,16 +157,14 @@ function Enable-23PassEntraEam {
         }
     }
 
-    $includeTargets = if ($IncludeAllUsers) {
-        @(
+    [object[]]$includeTargets = @(
+        if ($IncludeAllUsers) {
             @{
                 id                     = 'all_users'
                 targetType             = 'group'
                 isRegistrationRequired = $false
             }
-        )
-    } else {
-        @(
+        } else {
             foreach ($gid in $IncludeGroupId) {
                 @{
                     id                     = $gid
@@ -174,10 +172,10 @@ function Enable-23PassEntraEam {
                     isRegistrationRequired = $false
                 }
             }
-        )
-    }
+        }
+    )
 
-    $excludeTargets = @(
+    [object[]]$excludeTargets = @(
         foreach ($gid in $ExcludeGroupId) {
             @{
                 id         = $gid

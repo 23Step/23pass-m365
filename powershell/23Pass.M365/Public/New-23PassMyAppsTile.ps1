@@ -39,7 +39,7 @@ function New-23PassMyAppsTile {
     )
 
     $effectivePass23Url = if (-not [string]::IsNullOrWhiteSpace($OrgSlug) -and $Pass23Url -notmatch '\?org=') {
-        "$Pass23Url?org=$OrgSlug"
+        "${Pass23Url}?org=$OrgSlug"
     } else {
         $Pass23Url
     }

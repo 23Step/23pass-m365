@@ -122,7 +122,7 @@ function Enable-23PassEntraSso {
         requiredResourceAccess = @()
         web                    = @{
             homePageUrl  = if ($Protocol -eq 'oidc') { $oidcInitiateUri } else { $samlStartUrl }
-            redirectUris = if ($Protocol -eq 'oidc') { @($oidcRedirectUri) } else { @($samlAcsUrl) }
+            redirectUris = @(if ($Protocol -eq 'oidc') { $oidcRedirectUri } else { $samlAcsUrl })
             logoutUrl    = $logoutUrl
         }
         appRoles               = $appRolesPayload
