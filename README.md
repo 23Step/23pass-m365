@@ -94,6 +94,11 @@ See [`docs/cipp-gdap-guide.md`](docs/cipp-gdap-guide.md) for the complete MSP GD
 Invoke-23PassGdapFleetRollout -CsvPath ./clients.csv -ReportPath ./rollout-report.json -WhatIf
 ```
 
+## Testing
+
+- **Unit tests (zero credentials):** `Invoke-Pester ./tests` runs mocked Pester 5 contract tests covering all 7 cmdlets (including GDAP fleet error isolation and `-WhatIf` safety).
+- **Live Entra ID sandbox E2E:** See [`docs/e2e-testing.md`](docs/e2e-testing.md) for configuring secretless GitHub Actions OIDC against a disposable Entra ID P1 sandbox tenant (`e2e/23Pass.M365.E2E.Tests.ps1`).
+
 ## Security & License
 
 - See [SECURITY.md](SECURITY.md) for responsible disclosure.

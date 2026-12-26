@@ -90,6 +90,52 @@ Describe 'Enable-23PassEntraEam' {
         $res = Enable-23PassEntraEam -Pass23ClientId 'oidc_live_whatif' -IncludeAllUsers -WhatIf
         $res.Action | Should -Be 'WhatIf'
     }
+
+    It 'updates an existing EAM configuration idempotently via PATCH' {
+        $script:eamPatchedUri = $null
+        $script:eamPatchedBody = $null
+
+        Mock -ModuleName '23Pass.M365' -CommandName 'Get-23PassGraphContextTenantId' -MockWith { 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
+        Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
+            param($Method, $Uri, $Body)
+            if ($Method -eq 'GET' -and $Uri -like 'applications*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'app-obj-1'; appId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }) }
+            }
+            if ($Method -eq 'GET' -and $Uri -like 'servicePrincipals*bbbbbbbb*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'sp-obj-1' }) }
+            }
+            if ($Method -eq 'GET' -and $Uri -like 'servicePrincipals*00000003*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'msgraph-sp-1' }) }
+            }
+            if ($Method -eq 'GET' -and $Uri -like 'oauth2PermissionGrants*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'grant-1' }) }
+            }
+            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
+                return [pscustomobject]@{
+                    value = @(
+                        [pscustomobject]@{
+                            '@odata.type'        = '#microsoft.graph.externalAuthenticationMethodConfiguration'
+                            id                   = 'eam-existing-1'
+                            displayName          = '23Pass Verified 3FA'
+                            openIdConnectSetting = [pscustomobject]@{ clientId = 'oidc_live_abc123' }
+                        }
+                    )
+                }
+            }
+            if ($Method -eq 'PATCH' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations/eam-existing-1') {
+                $script:eamPatchedUri = $Uri
+                $script:eamPatchedBody = $Body
+                return $null
+            }
+            throw "Unexpected Graph call: $Method $Uri"
+        }
+
+        $res = Enable-23PassEntraEam -Pass23ClientId 'oidc_live_abc123' -IncludeAllUsers -Confirm:$false
+        $res.Action | Should -Be 'Updated'
+        $res.EamConfigurationId | Should -Be 'eam-existing-1'
+        $script:eamPatchedUri | Should -Be 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations/eam-existing-1'
+        $script:eamPatchedBody.includeTargets[0].id | Should -Be 'all_users'
+    }
 }
 
 Describe 'Enable-23PassEntraSso' {
@@ -220,6 +266,36 @@ Describe 'Test-23PassEntraReadiness' {
         $md | Should -Match 'Contoso AU'
         $md | Should -Match 'READY'
     }
+
+    It 'reports a blocker and ACTION REQUIRED when no Entra ID P1/P2 license is present' {
+        Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
+            param($Method, $Uri)
+            if ($Uri -like 'organization*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'tenant-free'; displayName = 'Fabrikam Free' }) }
+            }
+            if ($Uri -like 'subscribedSkus*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ skuPartNumber = 'O365_BUSINESS_ESSENTIALS'; capabilityStatus = 'Enabled' }) }
+            }
+            if ($Uri -eq 'policies/identitySecurityDefaultsEnforcementPolicy') {
+                return [pscustomobject]@{ isEnabled = $false }
+            }
+            if ($Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
+                return [pscustomobject]@{ value = @() }
+            }
+            if ($Uri -like 'identity/conditionalAccess/policies*') {
+                return [pscustomobject]@{ value = @() }
+            }
+            throw "Unexpected call: $Method $Uri"
+        }
+
+        $obj = Test-23PassEntraReadiness
+        $obj.HasEntraPremiumLicense | Should -BeFalse
+        $obj.ReadyForConditionalAccessEam | Should -BeFalse
+        $obj.Blockers.Count | Should -Be 1
+
+        $md = Test-23PassEntraReadiness -OutputFormat Markdown
+        $md | Should -Match 'ACTION REQUIRED'
+    }
 }
 
 Describe 'Remove-23PassEntraIntegration' {
@@ -254,5 +330,125 @@ Describe 'Remove-23PassEntraIntegration' {
             -Confirm:$false
 
         $res.RemovedCount | Should -Be 3
+    }
+
+    It 'removes the EAM App Registration only when -IncludeEamAppRegistration is specified' {
+        $script:deletedUris = @()
+        Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
+            param($Method, $Uri)
+            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
+                return [pscustomobject]@{ value = @() }
+            }
+            if ($Method -eq 'GET' -and $Uri -like 'applications*') {
+                return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'eam-app-obj-9'; appId = 'eam-app-client-9'; displayName = '23Pass External Authentication Method' }) }
+            }
+            if ($Method -eq 'DELETE') {
+                $script:deletedUris += $Uri
+                return $null
+            }
+            throw "Unexpected call: $Method $Uri"
+        }
+
+        $res = Remove-23PassEntraIntegration -IncludeEamAppRegistration -Confirm:$false
+        $res.RemovedCount | Should -Be 1
+        $script:deletedUris | Should -Contain 'applications/eam-app-obj-9'
+    }
+}
+
+Describe 'Invoke-23PassGdapFleetRollout' {
+    It 'dry-runs the sample CSV manifest under -WhatIf without mutating calls' {
+        $sampleCsv = Join-Path -Path $PSScriptRoot -ChildPath '../templates/cipp/gdap-tenants.sample.csv'
+        Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
+            throw 'No Graph API calls should occur during CSV -WhatIf rollout'
+        }
+
+        $results = Invoke-23PassGdapFleetRollout -CsvPath $sampleCsv -WhatIf
+        $results.Count | Should -BeGreaterThan 0
+        foreach ($r in $results) {
+            $r.Status | Should -Be 'WhatIf'
+        }
+    }
+
+    It 'isolates per-tenant failures and writes a JSON rollout report via -ReportPath' {
+        $csvPath = Join-Path -Path $TestDrive -ChildPath 'fleet.csv'
+        $reportPath = Join-Path -Path $TestDrive -ChildPath 'report.json'
+        @(
+            'TenantId,TenantName,Pass23ClientId,OrgSlug,PilotGroupId,BreakGlassGroupId,EnableSso,EnableConditionalAccess,EnableMyAppsTiles',
+            '11111111-1111-4111-8111-111111111111,Broken Client,oidc_live_t1,broken-co,aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb,false,false,false',
+            '22222222-2222-4222-8222-222222222222,Healthy Client,oidc_live_t2,healthy-co,cccccccc-cccc-4ccc-8ccc-cccccccccccc,dddddddd-dddd-4ddd-8ddd-dddddddddddd,true,true,true'
+        ) | Set-Content -Path $csvPath -Encoding UTF8
+
+        $script:readinessCallCount = 0
+        if (Get-Command -Name 'Connect-MgGraph' -ErrorAction SilentlyContinue) {
+            Mock -ModuleName '23Pass.M365' -CommandName 'Connect-MgGraph' -MockWith { }
+        }
+        Mock -ModuleName '23Pass.M365' -CommandName 'Test-23PassEntraReadiness' -MockWith {
+            $script:readinessCallCount++
+            if ($script:readinessCallCount -eq 1) {
+                throw 'Simulated Graph 403 Forbidden'
+            }
+            return [pscustomobject]@{ ReadyForConditionalAccessEam = $true }
+        }
+        Mock -ModuleName '23Pass.M365' -CommandName 'Enable-23PassEntraEam' -MockWith {
+            return [pscustomobject]@{ Action = 'Created'; EamConfigurationId = 'eam-t2' }
+        }
+        Mock -ModuleName '23Pass.M365' -CommandName 'Enable-23PassEntraSso' -MockWith {
+            return [pscustomobject]@{ Action = 'Created'; ClientId = 'sso-t2' }
+        }
+        Mock -ModuleName '23Pass.M365' -CommandName 'New-23PassMyAppsTile' -MockWith {
+            return @([pscustomobject]@{ Product = '23Pass'; Action = 'Created' })
+        }
+        Mock -ModuleName '23Pass.M365' -CommandName 'New-23PassConditionalAccessPolicy' -MockWith {
+            return [pscustomobject]@{ Action = 'Created'; PolicyId = 'ca-t2' }
+        }
+
+        $results = Invoke-23PassGdapFleetRollout -CsvPath $csvPath -ReportPath $reportPath -Confirm:$false -WarningAction SilentlyContinue
+        $results.Count | Should -Be 2
+
+        $failed = $results | Where-Object { $_.TenantId -eq '11111111-1111-4111-8111-111111111111' }
+        $succeeded = $results | Where-Object { $_.TenantId -eq '22222222-2222-4222-8222-222222222222' }
+
+        $failed.Status | Should -Be 'Failed'
+        $failed.Error | Should -Match '403'
+        $succeeded.Status | Should -Be 'Succeeded'
+        $succeeded.EamResult.EamConfigurationId | Should -Be 'eam-t2'
+        $succeeded.SsoResult.ClientId | Should -Be 'sso-t2'
+        $succeeded.ConditionalAccess.PolicyId | Should -Be 'ca-t2'
+
+        Test-Path -Path $reportPath | Should -BeTrue
+        $reportJson = Get-Content -Path $reportPath -Raw | ConvertFrom-Json
+        $reportJson.Count | Should -Be 2
+    }
+
+    It 'discovers active customer tenants via -DiscoverFromGdap and supports -WhatIf' {
+        Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
+            param($Method, $Uri)
+            if ($Method -eq 'GET' -and $Uri -like 'tenantRelationships/delegatedAdminRelationships*') {
+                return [pscustomobject]@{
+                    value = @(
+                        [pscustomobject]@{
+                            id       = 'rel-1'
+                            customer = [pscustomobject]@{ tenantId = '33333333-3333-4333-8333-333333333333'; displayName = 'Northwind Traders' }
+                        },
+                        [pscustomobject]@{
+                            id       = 'rel-2'
+                            customer = [pscustomobject]@{ tenantId = '44444444-4444-4444-8444-444444444444'; displayName = 'Tailspin Toys' }
+                        }
+                    )
+                }
+            }
+            throw "Unexpected Graph call: $Method $Uri"
+        }
+
+        $results = Invoke-23PassGdapFleetRollout `
+            -DiscoverFromGdap `
+            -DefaultPass23ClientId 'oidc_live_default' `
+            -TenantOverrides @{ '33333333-3333-4333-8333-333333333333' = @{ OrgSlug = 'northwind'; EnableSso = $true } } `
+            -WhatIf
+
+        $results.Count | Should -Be 2
+        ($results | Select-Object -ExpandProperty TenantName) | Should -Contain 'Northwind Traders'
+        ($results | Select-Object -ExpandProperty TenantName) | Should -Contain 'Tailspin Toys'
+        ($results | Where-Object { $_.Status -eq 'WhatIf' }).Count | Should -Be 2
     }
 }

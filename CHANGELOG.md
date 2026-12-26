@@ -2,6 +2,14 @@
 
 All notable changes to `23pass-m365` will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Expanded Pester 5 unit tests covering idempotent EAM `PATCH` updates, missing Entra ID P1 readiness blockers, `Remove-23PassEntraIntegration -IncludeEamAppRegistration`, and `Invoke-23PassGdapFleetRollout` (CSV `-WhatIf`, per-tenant failure isolation, JSON report output, and `-DiscoverFromGdap`).
+- Live Microsoft Entra ID P1 sandbox Pester 5 E2E suite (`e2e/23Pass.M365.E2E.Tests.ps1`) and secretless GitHub Actions OIDC nightly workflow (`.github/workflows/e2e-entra.yml`) with post-run Microsoft Graph orphan verification.
+- Secretless Entra OIDC E2E setup documentation in `docs/e2e-testing.md`.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

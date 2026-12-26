@@ -1,0 +1,165 @@
+name: Live Entra ID Sandbox E2E
+
+on:
+  schedule:
+    # Nightly run against disposable Entra ID P1 sandbox tenant
+    - cron: "30 6 * * *"
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      discovery_url:
+        description: "Optional override for 23Pass OIDC discovery URL (defaults to production)"
+        required: false
+        default: ""
+      sweep_orphans:
+        description: "Also delete any stale '23Pass E2E PS ' resources from previously aborted runs"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: entra-e2e-powershell
+  cancel-in-progress: false
+
+jobs:
+  e2e-entra:
+    name: PowerShell Live Entra ID E2E (OIDC)
+    runs-on: ubuntu-latest
+    environment: e2e-entra
+    env:
+      ENTRA_E2E_TENANT_ID: ${{ vars.ENTRA_E2E_TENANT_ID }}
+      ENTRA_E2E_CLIENT_ID: ${{ vars.ENTRA_E2E_CLIENT_ID }}
+      ENTRA_E2E_PASS23_CLIENT_ID: ${{ vars.ENTRA_E2E_PASS23_CLIENT_ID }}
+      ENTRA_E2E_DISCOVERY_URL: ${{ inputs.discovery_url || vars.ENTRA_E2E_DISCOVERY_URL }}
+    steps:
+      - name: Check Entra E2E environment configuration
+        id: check_env
+        shell: bash
+        run: |
+          if [[ -z "${ENTRA_E2E_TENANT_ID}" || -z "${ENTRA_E2E_CLIENT_ID}" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          ### Live Entra ID E2E Skipped
+          `ENTRA_E2E_TENANT_ID` and/or `ENTRA_E2E_CLIENT_ID` are not set in the `e2e-entra` GitHub Environment yet.
+          Follow [`docs/e2e-testing.md`](docs/e2e-testing.md) to connect a disposable Entra ID P1 sandbox tenant via secretless GitHub OIDC.
+          EOF
+            if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+              echo "::error::ENTRA_E2E_TENANT_ID and ENTRA_E2E_CLIENT_ID must be configured in the e2e-entra environment."
+              exit 1
+            fi
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        if: steps.check_env.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Azure OIDC login (zero static secrets)
+        if: steps.check_env.outputs.configured == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.ENTRA_E2E_CLIENT_ID }}
+          tenant-id: ${{ vars.ENTRA_E2E_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Install Microsoft.Graph.Authentication & Pester 5
+        if: steps.check_env.outputs.configured == 'true'
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name Microsoft.Graph.Authentication -MinimumVersion 2.25.0 -Force -Scope CurrentUser
+          Install-Module -Name Pester -MinimumVersion 5.5.0 -Force -Scope CurrentUser
+
+      - name: Run live Pester 5 Entra E2E test suite
+        if: steps.check_env.outputs.configured == 'true'
+        shell: pwsh
+        env:
+          E2E_RUN_ID: "${{ github.run_id }}-${{ github.run_attempt }}"
+          E2E_PASS23_CLIENT_ID: ${{ vars.ENTRA_E2E_PASS23_CLIENT_ID }}
+          E2E_DISCOVERY_URL: ${{ inputs.discovery_url || vars.ENTRA_E2E_DISCOVERY_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rawToken = az account get-access-token --resource https://graph.microsoft.com --query accessToken -o tsv
+          if ([string]::IsNullOrWhiteSpace($rawToken)) {
+            throw 'Failed to acquire Microsoft Graph access token via Azure OIDC login.'
+          }
+
+          $secureToken = ConvertTo-SecureString -String $rawToken -AsPlainText -Force
+          Connect-MgGraph -AccessToken $secureToken -NoWelcome
+
+          $config = New-PesterConfiguration
+          $config.Run.Path = './e2e/23Pass.M365.E2E.Tests.ps1'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
+
+      - name: Verify zero leaked Entra sandbox objects (safety sweeper)
+        if: always() && steps.check_env.outputs.configured == 'true'
+        shell: bash
+        env:
+          SWEEP_ALL: ${{ inputs.sweep_orphans || 'false' }}
+        run: |
+          set -euo pipefail
+          RUN_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if [[ "${SWEEP_ALL}" == "true" ]]; then
+            PREFIX="23Pass E2E PS "
+          else
+            PREFIX="23Pass E2E PS ${RUN_ID}"
+          fi
+
+          echo "Checking sandbox tenant for any leftover PowerShell E2E objects matching '${PREFIX}'..."
+
+          # 1. Sweep any leftover EAM configurations
+          EAM_IDS=$(az rest --method GET \
+            --url "https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy/authenticationMethodConfigurations" \
+            --query "value[?\"@odata.type\"=='#microsoft.graph.externalAuthenticationMethodConfiguration' && starts_with(displayName, '${PREFIX}')].id" \
+            -o tsv || true)
+          for id in ${EAM_IDS}; do
+            echo "Sweeping leaked EAM configuration: ${id}"
+            az rest --method DELETE \
+              --url "https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy/authenticationMethodConfigurations/${id}" || true
+          done
+
+          # 2. Sweep any leftover Conditional Access policies
+          CA_IDS=$(az rest --method GET \
+            --url "https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies?\$select=id,displayName" \
+            --query "value[?starts_with(displayName, '${PREFIX}')].id" \
+            -o tsv || true)
+          for id in ${CA_IDS}; do
+            echo "Sweeping leaked Conditional Access policy: ${id}"
+            az rest --method DELETE \
+              --url "https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies/${id}" || true
+          done
+
+          # 3. Sweep any leftover App Registrations (EAM, SSO, My Apps tiles)
+          APP_IDS=$(az rest --method GET \
+            --url "https://graph.microsoft.com/v1.0/applications?\$select=id,displayName&\$filter=startswith(displayName,'${PREFIX}')" \
+            --query "value[].id" \
+            -o tsv || true)
+          for id in ${APP_IDS}; do
+            echo "Sweeping leaked App Registration: ${id}"
+            az rest --method DELETE \
+              --url "https://graph.microsoft.com/v1.0/applications/${id}" || true
+          done
+
+          # 4. Sweep any leftover ephemeral security groups for this run
+          for grp_name in "23Pass E2E PS Pilot ${RUN_ID}" "23Pass E2E PS Break-Glass ${RUN_ID}"; do
+            GRP_IDS=$(az rest --method GET \
+              --url "https://graph.microsoft.com/v1.0/groups?\$select=id,displayName&\$filter=displayName eq '${grp_name}'" \
+              --query "value[].id" \
+              -o tsv || true)
+            for id in ${GRP_IDS}; do
+              echo "Sweeping leaked group '${grp_name}': ${id}"
+              az rest --method DELETE \
+                --url "https://graph.microsoft.com/v1.0/groups/${id}" || true
+            done
+          done
+
+          echo "PowerShell Entra sandbox cleanup verification complete."
