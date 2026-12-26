@@ -118,7 +118,7 @@ function New-23PassMyAppsTile {
                 }
             } elseif ($PSCmdlet.ShouldProcess("Service Principal for My Apps Tile '$displayName'", 'Create')) {
                 $spBody['appId'] = $clientId
-                $createdSp = Invoke-23PassGraphRequest -Method 'POST' -Uri 'servicePrincipals' -Body $spBody
+                $createdSp = Invoke-23PassGraphRequest -Method 'POST' -Uri 'servicePrincipals' -Body $spBody -MaxRetries 5 -RetryDelaySeconds 2
                 $spObjectId = $createdSp.id
             }
         }

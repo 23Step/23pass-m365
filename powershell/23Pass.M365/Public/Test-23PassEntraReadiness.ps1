@@ -55,15 +55,12 @@ function Test-23PassEntraReadiness {
     $securityDefaultsEnabled = ($null -ne $secDefaultsResp -and [bool]$secDefaultsResp.isEnabled)
 
     # Check existing External Authentication Methods
-    $authMethodsResp = Invoke-23PassGraphRequest -Method 'GET' -Uri 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations'
-    $eamConfigs = @()
-    if ($null -ne $authMethodsResp -and $null -ne $authMethodsResp.value) {
-        $eamConfigs = @(
-            $authMethodsResp.value | Where-Object {
-                $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration'
-            }
-        )
-    }
+    $allAuthMethods = Get-23PassAuthMethodConfigurations
+    $eamConfigs = @(
+        $allAuthMethods | Where-Object {
+            $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration'
+        }
+    )
     $pass23EamConfigs = @(
         $eamConfigs | Where-Object {
             ($_.displayName -match '23Pass') -or

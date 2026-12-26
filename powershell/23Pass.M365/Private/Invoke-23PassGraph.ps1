@@ -1,7 +1,8 @@
 function Invoke-23PassGraphRequest {
     <#
     .SYNOPSIS
-        Executes a Microsoft Graph REST API request via Invoke-MgGraphRequest with consistent JSON handling.
+        Executes a Microsoft Graph REST API request via Invoke-MgGraphRequest with consistent JSON handling
+        and optional retry-with-backoff for Microsoft Entra ID eventual consistency after object creation.
     #>
     [CmdletBinding()]
     param(
@@ -17,7 +18,15 @@ function Invoke-23PassGraphRequest {
 
         [Parameter()]
         [ValidateSet('v1.0', 'beta')]
-        [string]$ApiVersion = 'v1.0'
+        [string]$ApiVersion = 'v1.0',
+
+        [Parameter()]
+        [ValidateRange(0, 10)]
+        [int]$MaxRetries = 0,
+
+        [Parameter()]
+        [ValidateRange(1, 30)]
+        [int]$RetryDelaySeconds = 2
     )
 
     if (-not (Get-Command -Name 'Invoke-MgGraphRequest' -ErrorAction SilentlyContinue)) {
@@ -51,7 +60,45 @@ function Invoke-23PassGraphRequest {
         }
     }
 
-    return Invoke-MgGraphRequest @requestParams
+    for ($attempt = 0; $attempt -le $MaxRetries; $attempt++) {
+        try {
+            return Invoke-MgGraphRequest @requestParams
+        } catch {
+            $errMsg = $_.Exception.Message
+            $detail = if ($null -ne $_.ErrorDetails -and -not [string]::IsNullOrWhiteSpace($_.ErrorDetails.Message)) {
+                $_.ErrorDetails.Message
+            } else {
+                ''
+            }
+            $isTransient = ($errMsg -match 'BadRequest|NotFound|TooManyRequests|ServiceUnavailable|400|404|429|503')
+            if ($attempt -lt $MaxRetries -and $isTransient) {
+                $waitSeconds = $RetryDelaySeconds * ($attempt + 1)
+                Write-Verbose "Graph $Method $normalizedUri returned transient error (attempt $($attempt + 1)/$($MaxRetries + 1)); retrying in ${waitSeconds}s: $errMsg $detail"
+                Start-Sleep -Seconds $waitSeconds
+                continue
+            }
+            if (-not [string]::IsNullOrWhiteSpace($detail)) {
+                throw "Microsoft Graph $Method $normalizedUri failed: $errMsg | $detail"
+            }
+            throw
+        }
+    }
+}
+
+function Get-23PassAuthMethodConfigurations {
+    <#
+    .SYNOPSIS
+        Retrieves all authenticationMethodConfigurations from Microsoft Graph v1.0 /policies/authenticationMethodsPolicy.
+    #>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param()
+
+    $policy = Invoke-23PassGraphRequest -Method 'GET' -Uri 'policies/authenticationMethodsPolicy'
+    if ($null -ne $policy -and $null -ne $policy.PSObject.Properties['authenticationMethodConfigurations'] -and $null -ne $policy.authenticationMethodConfigurations) {
+        return [object[]]@($policy.authenticationMethodConfigurations)
+    }
+    return [object[]]@()
 }
 
 function Get-23PassGraphContextTenantId {

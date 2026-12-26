@@ -36,18 +36,16 @@ function Remove-23PassEntraIntegration {
 
     # 1. Remove External Authentication Method configuration
     if (-not [string]::IsNullOrWhiteSpace($EamDisplayName)) {
-        $policyConfigs = Invoke-23PassGraphRequest -Method 'GET' -Uri 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations'
-        if ($null -ne $policyConfigs -and $null -ne $policyConfigs.value) {
-            $matchingEams = @(
-                $policyConfigs.value | Where-Object {
-                    $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration' -and $_.displayName -eq $EamDisplayName
-                }
-            )
-            foreach ($eam in $matchingEams) {
-                if ($PSCmdlet.ShouldProcess("Entra EAM Policy '$($eam.displayName)' ($($eam.id))", 'Remove')) {
-                    $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/$($eam.id)"
-                    $removed += [pscustomobject]@{ ResourceType = 'ExternalAuthenticationMethod'; DisplayName = $eam.displayName; Id = $eam.id }
-                }
+        $allAuthMethods = Get-23PassAuthMethodConfigurations
+        $matchingEams = @(
+            $allAuthMethods | Where-Object {
+                $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration' -and $_.displayName -eq $EamDisplayName
+            }
+        )
+        foreach ($eam in $matchingEams) {
+            if ($PSCmdlet.ShouldProcess("Entra EAM Policy '$($eam.displayName)' ($($eam.id))", 'Remove')) {
+                $null = Invoke-23PassGraphRequest -Method 'DELETE' -Uri "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/$($eam.id)"
+                $removed += [pscustomobject]@{ ResourceType = 'ExternalAuthenticationMethod'; DisplayName = $eam.displayName; Id = $eam.id }
             }
         }
     }

@@ -37,6 +37,8 @@ On `github-e2e-23pass` -> **Certificates & secrets -> Federated credentials -> A
 - **GitHub environment name:** `e2e-entra`
 - **Name:** `github-23pass-m365-e2e`
 
+> **Note (GitHub immutable OIDC subjects):** Repositories created after July 15, 2026 emit immutable OIDC subjects with numeric owner and repository IDs (`repo:<org>@<owner_id>/<repo>@<repo_id>:environment:e2e-entra`). If Azure OIDC returns `AADSTS700213`, use the exact subject printed in the GitHub Actions log (or look up `owner.id` and `id` via `gh api repos/<org>/<repo>`).
+
 ### 3. Grant Sandbox Microsoft Graph Application Permissions
 
 On `github-e2e-23pass` -> **API permissions -> Add a permission -> Microsoft Graph -> Application permissions**:

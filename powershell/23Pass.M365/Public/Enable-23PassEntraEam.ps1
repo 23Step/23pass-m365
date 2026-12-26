@@ -125,7 +125,7 @@ function Enable-23PassEntraEam {
                 appId = $entraAppId
                 tags  = @('WindowsAzureActiveDirectoryIntegratedApp', 'HideApp')
             }
-            $createdSp = Invoke-23PassGraphRequest -Method 'POST' -Uri 'servicePrincipals' -Body $spPayload
+            $createdSp = Invoke-23PassGraphRequest -Method 'POST' -Uri 'servicePrincipals' -Body $spPayload -MaxRetries 5 -RetryDelaySeconds 2
             $spObjectId = $createdSp.id
         }
     }
@@ -151,7 +151,7 @@ function Enable-23PassEntraEam {
                     resourceId  = $graphSpId
                     scope       = 'openid profile'
                 }
-                $null = Invoke-23PassGraphRequest -Method 'POST' -Uri 'oauth2PermissionGrants' -Body $grantPayload
+                $null = Invoke-23PassGraphRequest -Method 'POST' -Uri 'oauth2PermissionGrants' -Body $grantPayload -MaxRetries 5 -RetryDelaySeconds 2
                 $consentGranted = $true
             }
         }
@@ -185,16 +185,13 @@ function Enable-23PassEntraEam {
     )
 
     # Check if EAM configuration already exists
-    $policyConfigs = Invoke-23PassGraphRequest -Method 'GET' -Uri 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations'
-    $existingEam = $null
-    if ($null -ne $policyConfigs -and $null -ne $policyConfigs.value) {
-        $existingEam = $policyConfigs.value | Where-Object {
-            $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration' -and (
-                $_.displayName -eq $DisplayName -or
-                ($null -ne $_.openIdConnectSetting -and $_.openIdConnectSetting.clientId -eq $Pass23ClientId)
-            )
-        } | Select-Object -First 1
-    }
+    $allAuthMethods = Get-23PassAuthMethodConfigurations
+    $existingEam = $allAuthMethods | Where-Object {
+        $_.'@odata.type' -eq '#microsoft.graph.externalAuthenticationMethodConfiguration' -and (
+            $_.displayName -eq $DisplayName -or
+            ($null -ne $_.openIdConnectSetting -and $_.openIdConnectSetting.clientId -eq $Pass23ClientId)
+        )
+    } | Select-Object -First 1
 
     $eamId = $null
     $action = 'WhatIf'
@@ -214,7 +211,7 @@ function Enable-23PassEntraEam {
         }
 
         if ($PSCmdlet.ShouldProcess("Entra EAM Policy '$DisplayName' ($eamId)", 'Update')) {
-            $null = Invoke-23PassGraphRequest -Method 'PATCH' -Uri "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/$eamId" -Body $patchBody
+            $null = Invoke-23PassGraphRequest -Method 'PATCH' -Uri "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/$eamId" -Body $patchBody -MaxRetries 5 -RetryDelaySeconds 2
             $action = 'Updated'
         }
     } else {
@@ -232,7 +229,7 @@ function Enable-23PassEntraEam {
         }
 
         if ($PSCmdlet.ShouldProcess("Entra EAM Policy '$DisplayName'", 'Create')) {
-            $createdEam = Invoke-23PassGraphRequest -Method 'POST' -Uri 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations' -Body $createBody
+            $createdEam = Invoke-23PassGraphRequest -Method 'POST' -Uri 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations' -Body $createBody -MaxRetries 5 -RetryDelaySeconds 2
             $eamId = $createdEam.id
             $action = 'Created'
         }

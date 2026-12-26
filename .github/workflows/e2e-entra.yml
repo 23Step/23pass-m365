@@ -118,8 +118,8 @@ jobs:
 
           # 1. Sweep any leftover EAM configurations
           EAM_IDS=$(az rest --method GET \
-            --url "https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy/authenticationMethodConfigurations" \
-            --query "value[?\"@odata.type\"=='#microsoft.graph.externalAuthenticationMethodConfiguration' && starts_with(displayName, '${PREFIX}')].id" \
+            --url "https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy" \
+            --query "authenticationMethodConfigurations[?\"@odata.type\"=='#microsoft.graph.externalAuthenticationMethodConfiguration' && starts_with(displayName, '${PREFIX}')].id" \
             -o tsv || true)
           for id in ${EAM_IDS}; do
             echo "Sweeping leaked EAM configuration: ${id}"

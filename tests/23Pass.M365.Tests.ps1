@@ -51,8 +51,8 @@ Describe 'Enable-23PassEntraEam' {
             }
             if ($Method -eq 'GET' -and $Uri -like 'oauth2PermissionGrants*') { return [pscustomobject]@{ value = @() } }
             if ($Method -eq 'POST' -and $Uri -eq 'oauth2PermissionGrants') { return [pscustomobject]@{ id = 'grant-1' } }
-            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
-                return [pscustomobject]@{ value = @() }
+            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy') {
+                return [pscustomobject]@{ authenticationMethodConfigurations = @() }
             }
             if ($Method -eq 'POST' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
                 $script:eamPostedBody = $Body
@@ -84,6 +84,7 @@ Describe 'Enable-23PassEntraEam' {
         Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
             param($Method, $Uri)
             if ($Method -ne 'GET') { throw "Mutating call $Method $Uri should not run under -WhatIf" }
+            if ($Uri -eq 'policies/authenticationMethodsPolicy') { return [pscustomobject]@{ authenticationMethodConfigurations = @() } }
             return [pscustomobject]@{ value = @() }
         }
 
@@ -110,9 +111,9 @@ Describe 'Enable-23PassEntraEam' {
             if ($Method -eq 'GET' -and $Uri -like 'oauth2PermissionGrants*') {
                 return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'grant-1' }) }
             }
-            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
+            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy') {
                 return [pscustomobject]@{
-                    value = @(
+                    authenticationMethodConfigurations = @(
                         [pscustomobject]@{
                             '@odata.type'        = '#microsoft.graph.externalAuthenticationMethodConfiguration'
                             id                   = 'eam-existing-1'
@@ -247,8 +248,8 @@ Describe 'Test-23PassEntraReadiness' {
             if ($Uri -eq 'policies/identitySecurityDefaultsEnforcementPolicy') {
                 return [pscustomobject]@{ isEnabled = $true }
             }
-            if ($Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
-                return [pscustomobject]@{ value = @() }
+            if ($Uri -eq 'policies/authenticationMethodsPolicy') {
+                return [pscustomobject]@{ authenticationMethodConfigurations = @() }
             }
             if ($Uri -like 'identity/conditionalAccess/policies*') {
                 return [pscustomobject]@{ value = @() }
@@ -279,8 +280,8 @@ Describe 'Test-23PassEntraReadiness' {
             if ($Uri -eq 'policies/identitySecurityDefaultsEnforcementPolicy') {
                 return [pscustomobject]@{ isEnabled = $false }
             }
-            if ($Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
-                return [pscustomobject]@{ value = @() }
+            if ($Uri -eq 'policies/authenticationMethodsPolicy') {
+                return [pscustomobject]@{ authenticationMethodConfigurations = @() }
             }
             if ($Uri -like 'identity/conditionalAccess/policies*') {
                 return [pscustomobject]@{ value = @() }
@@ -302,9 +303,9 @@ Describe 'Remove-23PassEntraIntegration' {
     It 'deletes matching EAM policy, CA policy, and apps cleanly' {
         Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
             param($Method, $Uri)
-            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
+            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy') {
                 return [pscustomobject]@{
-                    value = @(
+                    authenticationMethodConfigurations = @(
                         [pscustomobject]@{
                             '@odata.type' = '#microsoft.graph.externalAuthenticationMethodConfiguration'
                             id            = 'eam-del-1'
@@ -336,8 +337,8 @@ Describe 'Remove-23PassEntraIntegration' {
         $script:deletedUris = @()
         Mock -ModuleName '23Pass.M365' -CommandName 'Invoke-23PassGraphRequest' -MockWith {
             param($Method, $Uri)
-            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy/authenticationMethodConfigurations') {
-                return [pscustomobject]@{ value = @() }
+            if ($Method -eq 'GET' -and $Uri -eq 'policies/authenticationMethodsPolicy') {
+                return [pscustomobject]@{ authenticationMethodConfigurations = @() }
             }
             if ($Method -eq 'GET' -and $Uri -like 'applications*') {
                 return [pscustomobject]@{ value = @([pscustomobject]@{ id = 'eam-app-obj-9'; appId = 'eam-app-client-9'; displayName = '23Pass External Authentication Method' }) }

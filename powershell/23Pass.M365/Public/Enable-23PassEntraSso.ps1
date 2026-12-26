@@ -166,7 +166,7 @@ function Enable-23PassEntraSso {
             }
         } elseif ($PSCmdlet.ShouldProcess("Entra Enterprise App '$effectiveName'", 'Create')) {
             $spBody['appId'] = $clientId
-            $createdSp = Invoke-23PassGraphRequest -Method 'POST' -Uri 'servicePrincipals' -Body $spBody
+            $createdSp = Invoke-23PassGraphRequest -Method 'POST' -Uri 'servicePrincipals' -Body $spBody -MaxRetries 5 -RetryDelaySeconds 2
             $spObjectId = $createdSp.id
         }
     }
@@ -174,7 +174,7 @@ function Enable-23PassEntraSso {
     # Optional secretless Workload Identity Federation credential for OIDC
     $wifConfigured = $false
     if ($Protocol -eq 'oidc' -and -not [string]::IsNullOrWhiteSpace($WorkloadIdentitySubject) -and -not [string]::IsNullOrWhiteSpace($appObjectId)) {
-        $existingFics = Invoke-23PassGraphRequest -Method 'GET' -Uri "applications/$appObjectId/federatedIdentityCredentials"
+        $existingFics = Invoke-23PassGraphRequest -Method 'GET' -Uri "applications/$appObjectId/federatedIdentityCredentials" -MaxRetries 3 -RetryDelaySeconds 2
         $matchingFic = if ($null -ne $existingFics -and $null -ne $existingFics.value) {
             $existingFics.value | Where-Object { $_.name -eq '23Pass-WIF-OIDC' } | Select-Object -First 1
         } else {
@@ -191,11 +191,11 @@ function Enable-23PassEntraSso {
 
         if ($null -ne $matchingFic) {
             if ($PSCmdlet.ShouldProcess("Federated Identity Credential '23Pass-WIF-OIDC' on '$effectiveName'", 'Update')) {
-                $null = Invoke-23PassGraphRequest -Method 'PATCH' -Uri "applications/$appObjectId/federatedIdentityCredentials/$($matchingFic.id)" -Body $ficBody
+                $null = Invoke-23PassGraphRequest -Method 'PATCH' -Uri "applications/$appObjectId/federatedIdentityCredentials/$($matchingFic.id)" -Body $ficBody -MaxRetries 3 -RetryDelaySeconds 2
                 $wifConfigured = $true
             }
         } elseif ($PSCmdlet.ShouldProcess("Federated Identity Credential '23Pass-WIF-OIDC' on '$effectiveName'", 'Create')) {
-            $null = Invoke-23PassGraphRequest -Method 'POST' -Uri "applications/$appObjectId/federatedIdentityCredentials" -Body $ficBody
+            $null = Invoke-23PassGraphRequest -Method 'POST' -Uri "applications/$appObjectId/federatedIdentityCredentials" -Body $ficBody -MaxRetries 5 -RetryDelaySeconds 2
             $wifConfigured = $true
         }
     }

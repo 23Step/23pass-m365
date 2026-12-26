@@ -179,8 +179,8 @@ Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
         # Expected: 1 EAM policy + 1 CA policy + 1 EAM app + 1 SSO app + 2 My Apps tiles = 6
         $removed.RemovedCount | Should -Be 6
 
-        $remainingEam = Invoke-MgGraphRequest -Method 'GET' -Uri 'https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy/authenticationMethodConfigurations' -OutputType 'PSObject'
-        $matched = @($remainingEam.value | Where-Object { $_.displayName -eq $script:eamDisplayName })
+        $remainingPolicy = Invoke-MgGraphRequest -Method 'GET' -Uri 'https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy' -OutputType 'PSObject'
+        $matched = @($remainingPolicy.authenticationMethodConfigurations | Where-Object { $_.displayName -eq $script:eamDisplayName })
         $matched.Count | Should -Be 0
     }
 }
