@@ -81,6 +81,7 @@ AfterAll {
 Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
     It 'runs Test-23PassEntraReadiness against the live sandbox tenant' {
         $readiness = Test-23PassEntraReadiness
+        Write-Host "Active Entra Premium SKUs: $($readiness.MatchedPremiumSkus -join ', ')"
         $readiness.TenantId | Should -Match '^[0-9a-fA-F-]{36}$'
         $readiness.HasEntraPremiumLicense | Should -BeTrue
         $readiness.ReadyForConditionalAccessEam | Should -BeTrue
@@ -133,8 +134,18 @@ Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
         $sso.WorkloadIdentityConfigured | Should -BeTrue
         $sso.AppRoles.Count | Should -Be 9
 
-        # Independently read back the created App Registration from live Microsoft Graph
-        $liveApp = Invoke-MgGraphRequest -Method 'GET' -Uri "https://graph.microsoft.com/v1.0/applications/$($sso.ApplicationObjectId)?`$select=id,appId,requiredResourceAccess,appRoles" -OutputType 'PSObject'
+        # Independently read back the created App Registration from live Microsoft Graph (with replication retry)
+        $liveApp = $null
+        for ($attempt = 1; $attempt -le 5; $attempt++) {
+            try {
+                $liveApp = Invoke-MgGraphRequest -Method 'GET' -Uri "https://graph.microsoft.com/v1.0/applications/$($sso.ApplicationObjectId)?`$select=id,appId,requiredResourceAccess,appRoles" -OutputType 'PSObject'
+                break
+            } catch {
+                if ($attempt -eq 5) { throw }
+                Start-Sleep -Seconds ($attempt * 2)
+            }
+        }
+        $liveApp | Should -Not -BeNullOrEmpty
         @($liveApp.requiredResourceAccess).Count | Should -Be 0
         @($liveApp.appRoles).Count | Should -Be 9
     }
@@ -167,17 +178,24 @@ Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
     }
 
     It 'cleanly removes all created Entra integration resources and verifies deletion in Graph' {
-        $removed = Remove-23PassEntraIntegration `
-            -EamDisplayName $script:eamDisplayName `
-            -EamAppDisplayName $script:eamAppDisplayName `
-            -SsoDisplayName $script:ssoDisplayName `
-            -ConditionalAccessDisplayName $script:caDisplayName `
-            -MyAppsDisplayName $script:tileNames `
-            -IncludeEamAppRegistration `
-            -Confirm:$false
+        # Allow Entra $filter search index to catch up on newly-created apps/policies
+        $totalRemoved = 0
+        for ($pass = 1; $pass -le 3; $pass++) {
+            Start-Sleep -Seconds 5
+            $removed = Remove-23PassEntraIntegration `
+                -EamDisplayName $script:eamDisplayName `
+                -EamAppDisplayName $script:eamAppDisplayName `
+                -SsoDisplayName $script:ssoDisplayName `
+                -ConditionalAccessDisplayName $script:caDisplayName `
+                -MyAppsDisplayName $script:tileNames `
+                -IncludeEamAppRegistration `
+                -Confirm:$false
+            $totalRemoved += $removed.RemovedCount
+            if ($totalRemoved -ge 6) { break }
+        }
 
         # Expected: 1 EAM policy + 1 CA policy + 1 EAM app + 1 SSO app + 2 My Apps tiles = 6
-        $removed.RemovedCount | Should -Be 6
+        $totalRemoved | Should -Be 6
 
         $remainingPolicy = Invoke-MgGraphRequest -Method 'GET' -Uri 'https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy' -OutputType 'PSObject'
         $matched = @($remainingPolicy.authenticationMethodConfigurations | Where-Object { $_.displayName -eq $script:eamDisplayName })
