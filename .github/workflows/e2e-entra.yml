@@ -63,7 +63,7 @@ jobs:
 
       - name: Azure OIDC login (zero static secrets)
         if: steps.check_env.outputs.configured == 'true'
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.ENTRA_E2E_CLIENT_ID }}
           tenant-id: ${{ vars.ENTRA_E2E_TENANT_ID }}
