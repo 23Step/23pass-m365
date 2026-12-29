@@ -5,7 +5,7 @@ function Enable-23PassEntraSso {
 
     .DESCRIPTION
         Creates or updates a single-tenant Microsoft Entra App Registration and Enterprise Application with
-        ZERO Microsoft Graph API permissions, all 9 RBAC App Roles (including 23Verify and 23Vault roles),
+        ZERO Microsoft Graph API permissions, all 15 RBAC App Roles (including 23Verify, 23Vault, and 23AML roles),
         and optional Workload Identity Federation (OIDC) or SAML 2.0 configuration.
 
     .EXAMPLE
@@ -62,14 +62,20 @@ function Enable-23PassEntraSso {
 
     $desiredRoles = @(
         @{ value = '23pass-owners'; displayName = '23Pass Owners'; description = 'Full 23Pass, 23Verify, and 23Vault organisation owner access.' },
-        @{ value = '23pass-admins'; displayName = '23Pass Admins'; description = '23Pass organisation administrator access.' },
-        @{ value = '23pass-sso-admins'; displayName = '23Pass SSO Admins'; description = 'Manage Enterprise SSO, SCIM provisioning, and IdP security settings.' },
-        @{ value = '23pass-billing-admins'; displayName = '23Pass Billing Admins'; description = 'Manage subscriptions, invoices, and ecosystem add-on tiers.' },
-        @{ value = '23pass-members'; displayName = '23Pass Members'; description = 'Standard 23Pass workspace member access.' },
+        @{ value = '23pass-admins'; displayName = '23Pass Admins'; description = 'Full 23Pass product and team operations administrator access.' },
+        @{ value = '23pass-developers'; displayName = '23Pass Developers'; description = 'Configure projects, Site Guard routes, SDK/API keys, Identity, Login/OIDC, and Identity Lab.' },
+        @{ value = '23pass-identity-operators'; displayName = '23Pass Identity Operators'; description = 'Operate 23Pass Identity KYC verification sessions and webhook replays without secret key access.' },
+        @{ value = '23pass-auditors'; displayName = '23Pass Auditors'; description = 'Read-only compliance access to Audit Logs, Cyber Insurance packs, Monitor PDFs, and team roster.' },
+        @{ value = '23pass-sso-admins'; displayName = '23Pass SSO Admins'; description = 'Manage Enterprise SSO rollout, SAML certs, workspace login policy, OIDC apps, and non-privileged group mappings.' },
+        @{ value = '23pass-billing-admins'; displayName = '23Pass Billing Admins'; description = 'Manage subscriptions, payment methods, GST invoices, and ecosystem add-on tiers.' },
+        @{ value = '23pass-billing-viewers'; displayName = '23Pass Billing Viewers'; description = 'Read-only visibility into subscriptions, monthly usage, GST cost estimates, and Partner Fleet billing.' },
+        @{ value = '23pass-members'; displayName = '23Pass Members'; description = 'Standard read-only 23Pass workspace member access (secret keys and PII redacted).' },
         @{ value = '23pass-verify-admins'; displayName = '23Verify Admins'; description = 'Administer 23Verify helpdesk caller verification and identity checks.' },
         @{ value = '23pass-verify-viewers'; displayName = '23Verify Viewers'; description = 'Read-only auditor access to 23Verify verification logs and reports.' },
         @{ value = '23pass-vault-admins'; displayName = '23Vault Admins'; description = 'Administer 23Vault zero-knowledge document rooms and access policies.' },
-        @{ value = '23pass-vault-viewers'; displayName = '23Vault Viewers'; description = 'Read-only access to authorised 23Vault document rooms.' }
+        @{ value = '23pass-vault-viewers'; displayName = '23Vault Viewers'; description = 'Read-only access to authorised 23Vault document rooms.' },
+        @{ value = '23pass-aml-admins'; displayName = '23AML Admins'; description = 'Administer 23AML compliance checks, DVS workflows, and AUSTRAC reporting.' },
+        @{ value = '23pass-aml-viewers'; displayName = '23AML Viewers'; description = 'Read-only auditor access to 23AML compliance cases and reports.' }
     )
 
     $escapedName = ConvertTo-23PassODataString -Value $effectiveName

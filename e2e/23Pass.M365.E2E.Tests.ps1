@@ -121,7 +121,7 @@ Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
         $updated.EntraAppId | Should -Be $created.EntraAppId
     }
 
-    It 'provisions secretless Entra SSO with zero Graph permissions, 9 App Roles, and WIF' {
+    It 'provisions secretless Entra SSO with zero Graph permissions, 15 App Roles, and WIF' {
         $sso = Enable-23PassEntraSso `
             -OrgSlug $script:ssoOrgSlug `
             -DisplayName $script:ssoDisplayName `
@@ -132,7 +132,7 @@ Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
         $sso.Action | Should -Be 'Created'
         $sso.GraphApiPermissionsCount | Should -Be 0
         $sso.WorkloadIdentityConfigured | Should -BeTrue
-        $sso.AppRoles.Count | Should -Be 9
+        $sso.AppRoles.Count | Should -Be 15
 
         # Independently read back the created App Registration from live Microsoft Graph (with replication retry)
         $liveApp = $null
@@ -147,7 +147,7 @@ Describe '23Pass.M365 Live Microsoft Entra ID E2E' -Tag 'E2E' {
         }
         $liveApp | Should -Not -BeNullOrEmpty
         @($liveApp.requiredResourceAccess).Count | Should -Be 0
-        @($liveApp.appRoles).Count | Should -Be 9
+        @($liveApp.appRoles).Count | Should -Be 15
     }
 
     It 'creates run-scoped 23Verify and 23Vault Entra My Apps launcher tiles' {

@@ -2,6 +2,12 @@
 
 All notable changes to `23pass-m365` will be documented in this file.
 
+## [1.1.0] - 2026-12-29
+
+### Added
+
+- Expanded `Enable-23PassEntraSso` from 9 to all **15 canonical 23Pass RBAC v2 App Roles** (`23pass-developers`, `23pass-identity-operators`, `23pass-auditors`, `23pass-billing-viewers`, `23pass-aml-admins`, and `23pass-aml-viewers` alongside the existing 9 roles) while preserving existing role GUIDs on idempotent updates.
+
 ## [1.0.1] - 2026-12-26
 
 ### Added
