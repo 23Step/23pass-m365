@@ -17,7 +17,7 @@ Every mutating cmdlet is idempotent and supports `-WhatIf` and `-Confirm`:
 | --- | --- |
 | `Test-23PassEntraReadiness` | Read-only QBR pre-flight audit checking Entra P1/P2 licenses, Security Defaults conflicts, existing EAM configs, and Conditional Access break-glass exclusions (`Object`, `Json`, or `Markdown`) |
 | `Enable-23PassEntraEam` | Provisions 23Pass as a Microsoft Entra ID **External Authentication Method (EAM)** via Microsoft Graph `v1.0`, creates/reuses the Entra App Registration + Service Principal + optional admin consent, and outputs `EntraTenantId` and `EntraAppId` for 23Pass pinning |
-| `Enable-23PassEntraSso` | Provisions a single-tenant Entra Enterprise App with **zero Microsoft Graph permissions**, secretless **Workload Identity Federation (OIDC)** or **SAML 2.0**, and all **9 App Roles** (`23Pass`, `23Verify`, `23Vault`) |
+| `Enable-23PassEntraSso` | Provisions a single-tenant Entra Enterprise App with **zero Microsoft Graph permissions**, secretless **Workload Identity Federation (OIDC)** or **SAML 2.0**, and all **15 App Roles** (`23Pass`, `23Verify`, `23Vault`, `23AML`) |
 | `New-23PassConditionalAccessPolicy` | Creates break-glass-safe Conditional Access MFA policies (defaults to **Report-Only** and blocks `enabled` without break-glass exclusions) |
 | `New-23PassMyAppsTile` | Adds one-click **23Pass**, **23Verify**, and **23Vault** tiles to **Microsoft 365 App Launcher** & **Entra My Apps** (`myapplications.microsoft.com`) |
 | `Invoke-23PassGdapFleetRollout` | Loops through a CSV client manifest or active **GDAP** `delegatedAdminRelationships` with per-tenant error isolation, JSON reporting, and `-WhatIf` dry-runs |

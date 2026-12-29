@@ -9,7 +9,7 @@ Describe '23Pass.M365 Module Manifest & Exports' {
     It 'passes Test-ModuleManifest cleanly' {
         $manifestPath = Join-Path -Path $PSScriptRoot -ChildPath '../powershell/23Pass.M365/23Pass.M365.psd1'
         $manifest = Test-ModuleManifest -Path $manifestPath -ErrorAction Stop
-        $manifest.Version.ToString() | Should -Be '1.0.1'
+        $manifest.Version.ToString() | Should -Be '1.1.0'
     }
 
     It 'exports all 7 expected public cmdlets' {
@@ -140,7 +140,7 @@ Describe 'Enable-23PassEntraEam' {
 }
 
 Describe 'Enable-23PassEntraSso' {
-    It 'provisions zero Graph API permissions, all 9 Pass/Verify/Vault App Roles, and WIF federated credential' {
+    It 'provisions zero Graph API permissions, all 15 Pass/Verify/Vault/AML App Roles, and WIF federated credential' {
         $script:ssoAppBody = $null
         $script:ficBody = $null
 
@@ -167,11 +167,17 @@ Describe 'Enable-23PassEntraSso' {
         $res.GraphApiPermissionsCount | Should -Be 0
         $res.WorkloadIdentityConfigured | Should -BeTrue
         $script:ssoAppBody.requiredResourceAccess.Count | Should -Be 0
-        $script:ssoAppBody.appRoles.Count | Should -Be 9
+        $script:ssoAppBody.appRoles.Count | Should -Be 15
+        $res.AppRoles.Keys | Should -Contain '23pass-developers'
+        $res.AppRoles.Keys | Should -Contain '23pass-identity-operators'
+        $res.AppRoles.Keys | Should -Contain '23pass-auditors'
+        $res.AppRoles.Keys | Should -Contain '23pass-billing-viewers'
         $res.AppRoles.Keys | Should -Contain '23pass-verify-admins'
         $res.AppRoles.Keys | Should -Contain '23pass-verify-viewers'
         $res.AppRoles.Keys | Should -Contain '23pass-vault-admins'
         $res.AppRoles.Keys | Should -Contain '23pass-vault-viewers'
+        $res.AppRoles.Keys | Should -Contain '23pass-aml-admins'
+        $res.AppRoles.Keys | Should -Contain '23pass-aml-viewers'
         $script:ficBody.subject | Should -Be '109876543210987654321'
         $script:ficBody.issuer | Should -Be 'https://accounts.google.com'
     }
